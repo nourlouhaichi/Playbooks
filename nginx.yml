@@ -1,0 +1,36 @@
+---
+- name: Install and configure NGINX web server
+  hosts: all
+  become: yes
+  tasks:
+    - name: Update package cache (Debian/Ubuntu)
+      apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install NGINX (Debian/Ubuntu)
+      apt:
+        name: nginx
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install NGINX (RedHat/CentOS)
+      yum:
+        name: nginx
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Ensure NGINX is running and enabled
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Display NGINX status
+      command: nginx -v
+      register: nginx_version
+      ignore_errors: yes
+
+    - name: Show installed NGINX version
+      debug:
+        msg: "NGINX version installed: {{ nginx_version.stderr }}"
