@@ -1,0 +1,51 @@
+---
+- name: Deploy a static website using NGINX
+  hosts: all
+  become: yes
+
+  vars:
+    web_root: /var/www/html
+    local_site_path: ./website
+
+  tasks:
+    - name: Update package cache (Debian/Ubuntu)
+      apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install NGINX
+      apt:
+        name: nginx
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure NGINX is running and enabled
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Create web root directory
+      file:
+        path: "{{ web_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+
+    - name: Copy static website files
+      copy:
+        src: "{{ local_site_path }}/"
+        dest: "{{ web_root }}/"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+
+    - name: Restart NGINX to apply changes
+      service:
+        name: nginx
+        state: restarted
+
+    - name: Display website URL
+      debug:
+        msg: "Website deployed successfully! Visit http://{{ ansible_default_ipv4.address }}/"
