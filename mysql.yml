@@ -1,0 +1,80 @@
+---
+- name: Install and configure MySQL / MariaDB
+  hosts: all
+  become: yes
+  vars:
+    db_name: myappdb
+    db_user: myuser
+    db_password: mypassword
+
+  tasks:
+    - name: Update package cache (Debian/Ubuntu)
+      apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install MariaDB server
+      apt:
+        name: mariadb-server
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure MariaDB service is running and enabled
+      service:
+        name: mariadb
+        state: started
+        enabled: yes
+
+    - name: Install Python MySQL library (required for Ansible MySQL modules)
+      apt:
+        name: python3-pymysql
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Set root password for MariaDB
+      mysql_user:
+        name: root
+        host_all: yes
+        password: "rootpass"
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+
+    - name: Remove anonymous users
+      mysql_user:
+        name: ''
+        host_all: yes
+        state: absent
+        login_user: root
+        login_password: "rootpass"
+
+    - name: Remove test database
+      mysql_db:
+        name: test
+        state: absent
+        login_user: root
+        login_password: "rootpass"
+
+    - name: Create a new database
+      mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_user: root
+        login_password: "rootpass"
+
+    - name: Create a new database user with privileges
+      mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        priv: "{{ db_name }}.*:ALL"
+        host: "%"
+        state: present
+        login_user: root
+        login_password: "rootpass"
+
+    - name: Restart MariaDB to apply all changes
+      service:
+        name: mariadb
+        state: restarted
+
+    - name: Show success message
+      debug:
+        msg: "MySQL/MariaDB installed and database '{{ db_name }}' created with user '{{ db_user }}'."
